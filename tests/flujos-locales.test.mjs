@@ -388,6 +388,31 @@ test("el formulario HTTPS envía los campos y vuelve a Gracias en su propio domi
   }
 });
 
+test("«Ver en la web» encuentra una noticia que ya no está entre las 20 más recientes", async () => {
+  const campos = (titulo, dia) => ({
+    titulo: { stringValue: titulo }, resumen: { stringValue: "Resumen de " + titulo },
+    categoria: { stringValue: "Corporativo" }, activo: { booleanValue: true },
+    fecha_creacion: { timestampValue: new Date(Date.UTC(2020, 0, dia)).toISOString() }
+  });
+  const ids = ["antigua", ...Array.from({ length: 20 }, (_, i) => "reciente-" + i)];
+  for (const [i, id] of ids.entries()) {
+    await escribirComoPropietario("noticias/" + id, campos(id === "antigua" ? "Noticia antigua" : "Noticia " + id, i + 1));
+  }
+  try {
+    await page.goto(base + "/noticias#noticia-antigua");
+    await page.locator("#noticia-antigua.is-target").getByRole("heading", { name: "Noticia antigua" }).waitFor();
+    // Cambiar solo el ancla no recarga la página; se pasa antes por otra.
+    await page.goto(base + "/");
+    await page.goto(base + "/noticias#noticia-inexistente");
+    await page.locator("#firebase-news-container .featured").waitFor();
+    assert.equal(await page.locator(".is-target").count(), 0);
+  } finally {
+    for (const id of ids) {
+      await fetch(db + "/noticias/" + id, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+    }
+  }
+});
+
 test("las páginas funcionan al abrirlas con doble clic (file://)", async () => {
   const local = await browser.newContext();
   try {

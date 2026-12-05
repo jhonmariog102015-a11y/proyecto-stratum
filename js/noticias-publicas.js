@@ -3,15 +3,21 @@
 // Es un script clásico (no un módulo) para que también funcione al abrir los archivos con doble clic.
 (() => {
 const { esVistaLocal } = window.stratumEntorno;
-
 const { escapeHTML, safeNewsLink, safeImageUrl, fechaVisible, anclaNoticia, htmlPost } = formatoNoticias;
 const IMAGEN_RESPALDO = "assets/drone_landscape.webp";
+const DOCUMENTOS = (esVistaLocal ? "http://127.0.0.1:18080" : "https://firestore.googleapis.com")
+  + "/v1/projects/" + (esVistaLocal ? "demo-stratum" : "stratum-group") + "/databases/(default)/documents";
+
+const noticiaDesde = ({ name, fields }) => ({
+  id: name.split("/").at(-1),
+  titulo: fields.titulo?.stringValue, resumen: fields.resumen?.stringValue,
+  categoria: fields.categoria?.stringValue, fecha: fields.fecha?.stringValue,
+  fecha_creacion: fields.fecha_creacion?.timestampValue,
+  enlace: fields.enlace?.stringValue, imagen: fields.imagen?.stringValue
+});
 
 async function fetchPublishedNews(limit) {
-  const server = esVistaLocal ? "http://127.0.0.1:18080" : "https://firestore.googleapis.com";
-  const project = esVistaLocal ? "demo-stratum" : "stratum-group";
-  const url = server + "/v1/projects/" + project + "/databases/(default)/documents:runQuery";
-  const response = await fetch(url, {
+  const response = await fetch(DOCUMENTOS + ":runQuery", {
     method: "POST", credentials: "omit", signal: AbortSignal.timeout(6000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery: {
@@ -23,13 +29,46 @@ async function fetchPublishedNews(limit) {
   });
   if (!response.ok) throw new Error("Firestore " + response.status);
   const rows = await response.json();
-  return rows.filter(row => row.document?.fields).map(({ document: { name, fields } }) => ({
-    id: name.split("/").at(-1),
-    titulo: fields.titulo?.stringValue, resumen: fields.resumen?.stringValue,
-    categoria: fields.categoria?.stringValue, fecha: fields.fecha?.stringValue,
-    fecha_creacion: fields.fecha_creacion?.timestampValue,
-    enlace: fields.enlace?.stringValue, imagen: fields.imagen?.stringValue
-  }));
+  return rows.filter(row => row.document?.fields).map(row => noticiaDesde(row.document));
+}
+
+// Una sola noticia publicada; las reglas no dejan leer borradores ni retiradas.
+async function fetchPublishedById(id) {
+  const response = await fetch(DOCUMENTOS + "/noticias/" + encodeURIComponent(id), {
+    credentials: "omit", signal: AbortSignal.timeout(6000)
+  });
+  if (!response.ok) return null;
+  const documento = await response.json();
+  return documento.fields ? noticiaDesde(documento) : null;
+}
+
+// El panel enlaza a noticias.html#noticia-<id>. Si esa noticia no está entre las 20 más recientes,
+// se pide aparte y se muestra al principio de la cuadrícula.
+async function mostrarNoticiaEnlazada(container) {
+  let ancla = "";
+  try {
+    ancla = decodeURIComponent(location.hash.slice(1));
+  } catch { /* Un ancla mal formada no debe impedir mostrar las noticias. */ }
+  if (!ancla) return;
+  let destino = document.getElementById(ancla);
+  const id = ancla.startsWith(anclaNoticia("")) ? ancla.slice(anclaNoticia("").length) : "";
+  if (!destino && id && id.length <= 1500 && !id.includes("/") && id !== "." && id !== "..") {
+    const noticia = await fetchPublishedById(id).catch(() => null);
+    if (!noticia || document.getElementById(ancla)) return;
+    let grid = container.querySelector(".posts");
+    if (!grid) {
+      grid = document.createElement("div");
+      grid.className = "posts";
+      container.append(grid);
+    }
+    grid.insertAdjacentHTML("afterbegin", htmlPost(noticia, { id: noticia.id }));
+    usarImagenDeRespaldo(grid.firstElementChild);
+    destino = document.getElementById(ancla);
+  }
+  if (destino) {
+    destino.scrollIntoView({ block: "center" });
+    destino.classList.add("is-target");
+  }
 }
 
 // Valores ya escapados para insertarlos en el HTML de las tarjetas.
@@ -94,15 +133,7 @@ async function loadPublicNews(newsContainer) {
 
     newsContainer.innerHTML = featuredHTML + (secondaryCards ? `<div class="posts">${secondaryCards}</div>` : "");
     usarImagenDeRespaldo(newsContainer);
-    // El panel enlaza a noticias.html#noticia-<id>; la tarjeta aparece después de cargar.
-    let destino = null;
-    try {
-      destino = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    } catch { /* Un ancla mal formada no debe impedir mostrar las noticias. */ }
-    if (destino) {
-      destino.scrollIntoView({ block: "center" });
-      destino.classList.add("is-target");
-    }
+    await mostrarNoticiaEnlazada(newsContainer);
   } catch (error) {
     mostrarError(newsContainer, error);
   }
