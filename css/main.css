@@ -4673,14 +4673,15 @@ article.post .post__desc {
     width: 120px;
   }
 
+  /* Las cuatro secciones siempre visibles: en dos columnas en el móvil y en una fila desde
+     las tabletas (antes se desplazaban y «Respaldos» quedaba oculta). */
   .adm-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.25rem;
   }
 
   .adm-nav-link {
-    flex-shrink: 0;
     padding: 0.55rem 0.75rem;
     font-size: 0.88rem;
   }

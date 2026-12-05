@@ -146,6 +146,13 @@ test("el editor publica, edita, retira, exporta y restaura con los permisos real
   await page.locator("#btnLogin").click();
   const list = page.locator("#adminNewsList");
   await list.getByText(/No hay noticias/).waitFor();
+  // En el móvil, las cuatro secciones del menú del panel se ven completas.
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const enlace of await page.locator(".adm-nav-link").all()) {
+    const caja = await enlace.boundingBox();
+    assert.ok(caja.x >= 0 && caja.x + caja.width <= 320, await enlace.textContent());
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   // El menú lateral marca la sección visible, también la última de la página.
   for (const seccion of ["respaldos", "noticias", "resumen"]) {
     await page.locator(`a[data-seccion="${seccion}"]`).click();
