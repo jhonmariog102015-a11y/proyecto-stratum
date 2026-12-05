@@ -206,7 +206,6 @@ textarea {
   color: #FFFFFF;
 }
 
-
 /* ==========================================
    4. BARRA INFERIOR DE ESTADÍSTICAS (DIAGONAL)
    ========================================== */
@@ -761,11 +760,6 @@ html.dark-mode .contact-form textarea:focus {
   margin: 0 auto;
 }
 
-@keyframes scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(calc(-250px * 5)); }
-}
-
 /* ==========================================
    SECCIÓN: ENTIDADES A LAS QUE ASESORAMOS
    ========================================== */
@@ -915,11 +909,6 @@ html.dark-mode .contact-form textarea:focus {
   color: var(--brand-purple-dark, #1E1B4B);
   margin-bottom: 0;
   line-height: 1.3;
-}
-
-@keyframes scrollEvidence {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(calc((-400px - 1rem) * 5)); }
 }
 
 /* ==========================================
