@@ -277,7 +277,8 @@
     function trozos(texto) {
       const salida = [];
       let actual = "";
-      for (const frase of texto.split(/(?<=[.!?;:])\s+/)) {
+      // Sin «lookbehind» en la expresión: Safari anterior a 16.4 no lo entiende y no cargaría el panel.
+      for (const frase of texto.replace(/([.!?;:])\s+/g, "$1\n").split("\n")) {
         for (const parte of frase.length > 200 ? frase.match(/\S.{0,199}(?=\s|$)|\S{200}/g) : [frase]) {
           if (actual && actual.length + parte.length >= 200) {
             salida.push(actual);
