@@ -1,4 +1,8 @@
-import { esVistaLocal } from "./entorno.js";
+"use strict";
+// Noticias públicas de Inicio y Noticias, leídas de Firestore por REST y sin sesión.
+// Es un script clásico (no un módulo) para que también funcione al abrir los archivos con doble clic.
+(() => {
+const { esVistaLocal } = window.stratumEntorno;
 
 const { escapeHTML, safeNewsLink, safeImageUrl, fechaVisible, anclaNoticia, htmlPost } = formatoNoticias;
 const IMAGEN_RESPALDO = "assets/drone_landscape.webp";
@@ -142,3 +146,4 @@ const home = document.getElementById("home-news-container");
 if (home) loadHomeNews(home);
 const listado = document.getElementById("firebase-news-container");
 if (listado) loadPublicNews(listado);
+})();

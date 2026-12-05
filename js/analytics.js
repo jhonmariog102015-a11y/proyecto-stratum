@@ -1,6 +1,7 @@
-import { esVistaLocal } from "./entorno.js";
-
-if (!esVistaLocal) {
+"use strict";
+// Google Analytics 4, solo en el sitio publicado (no en la vista local).
+// Script clásico: js/entorno.js se carga antes y define window.stratumEntorno.
+if (!window.stratumEntorno.esVistaLocal) {
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag("js", new Date());

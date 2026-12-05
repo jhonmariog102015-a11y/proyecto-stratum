@@ -1,6 +1,6 @@
 // Configuración oficial y servicios de Firebase para Stratum Group
 import { initializeApp } from "firebase/app";
-import { esVistaLocal } from "./entorno.js";
+import "./entorno.js";
 import {
   getFirestore,
   collection,
@@ -36,6 +36,8 @@ const firebaseConfig = {
   appId: "1:1060403201870:web:c72ab431d64984bf00401f",
   measurementId: "G-XV8K98LN1V"
 };
+
+const { esVistaLocal } = window.stratumEntorno;
 
 // Inicializar Firebase
 const app = initializeApp(esVistaLocal ? {

@@ -387,3 +387,22 @@ test("el formulario HTTPS envía los campos y vuelve a Gracias en su propio domi
     await isolated.close();
   }
 });
+
+test("las páginas funcionan al abrirlas con doble clic (file://)", async () => {
+  const local = await browser.newContext();
+  try {
+    // Solo se permiten los archivos del proyecto y el emulador; lo demás (fuentes, mapa) se corta.
+    await local.route(/^https?:/, route => new URL(route.request().url()).hostname === "127.0.0.1"
+      ? route.continue() : route.abort());
+    const tab = await local.newPage();
+    const fallos = [];
+    tab.on("pageerror", error => fallos.push(error.message));
+    await tab.goto(new URL("../noticias.html", import.meta.url).href);
+    await tab.locator("#loading-msg").waitFor({ state: "detached" });
+    await tab.goto(new URL("../contacto.html", import.meta.url).href);
+    await tab.locator("#btnSubmitContact:enabled").getByText("Probar formulario").waitFor();
+    assert.deepEqual(fallos, []);
+  } finally {
+    await local.close();
+  }
+});
