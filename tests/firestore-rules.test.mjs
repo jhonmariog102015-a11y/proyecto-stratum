@@ -105,6 +105,23 @@ test("un UID autorizado publica, retira y elimina solo lo retirado, sin delegar 
   await write(path, { ...news, createdAt: { timestampValue: "2025-01-01T00:00:00Z" },
     updatedAt: { stringValue: "2025-01-02T00:00:00Z" } }, admin);
   await write(path, news, admin);
+  // Una noticia publicada necesita resumen; un borrador no.
+  for (const resumen of ["", "  \n "]) {
+    await write(path, { ...news, resumen: { stringValue: resumen } }, admin, 403);
+  }
+  await write(path, { ...news, activo: { booleanValue: false }, borrador: { booleanValue: true },
+    resumen: { stringValue: "" } }, admin);
+  // Imagen y enlace solo con los formatos del panel: HTTPS o una imagen del propio sitio.
+  for (const [campo, valor] of [["enlace", "javascript:alert(1)"], ["enlace", "http://ejemplo.test"],
+    ["imagen", "data:image/png;base64,AAAA"], ["imagen", "http://ejemplo.test/a.png"],
+    ["imagen", "img/../secreto.png"], ["imagen", "https://ejemplo.test/a b.png"]]) {
+    await write(path, { ...news, [campo]: { stringValue: valor } }, admin, 403);
+  }
+  await write(path, { ...news, imagen: { stringValue: "img/entidades/Logo ANM (2).WEBP" },
+    enlace: { stringValue: "https://ejemplo.test/noticia?id=1" } }, admin);
+  await write(path, { ...news, imagen: { stringValue: "https://ejemplo.test/a.png" },
+    enlace: { stringValue: "" } }, admin);
+  await write(path, news, admin);
   // Un borrador queda oculto al público y no puede estar publicado a la vez.
   await write(path, { ...news, activo: { booleanValue: true }, borrador: { booleanValue: true } }, admin, 403);
   await write(path, { ...news, borrador: { stringValue: "sí" } }, admin, 403);
