@@ -180,6 +180,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // 8. AÑO DEL PIE DE PÁGINA, para que no quede desactualizado en enero.
+  document.querySelectorAll('[data-anio-actual]').forEach(el => {
+    el.textContent = String(new Date().getFullYear());
+  });
+
   // 9. MEDICIÓN AUTOMÁTICA DE CONVERSIONES Y EVENTOS CLAVE EN GA4
   initConversionTracking();
 
