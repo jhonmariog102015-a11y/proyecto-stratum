@@ -66,6 +66,19 @@ test("rutas públicas, vista móvil y escritorio, contacto local y teclado", asy
       if (path === "/admin_noticias") assert.match(response.headers()["cache-control"], /no-store/);
     }
   }
+  // El menú marca la página actual, también cuando el sitio está en una subcarpeta (GitHub Pages).
+  const actual = () => page.locator('.nav-menu-d6 a[aria-current="page"]').allTextContents();
+  await page.goto(base + "/");
+  assert.deepEqual((await actual()).map(texto => texto.trim()), ["INICIO"]);
+  await page.route(base + "/sitio/**", async route => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ response: await route.fetch({ url: base + (url.pathname.slice("/sitio".length) || "/") }) });
+  });
+  for (const [ruta, texto] of [["/sitio/", "INICIO"], ["/sitio/index.html", "INICIO"], ["/sitio/servicios.html", "SERVICIOS"]]) {
+    await page.goto(base + ruta);
+    assert.deepEqual((await actual()).map(t => t.trim()), [texto], ruta);
+  }
+  await page.unroute(base + "/sitio/**");
   await page.goto(base + "/contacto");
   await page.evaluate(() => localStorage.setItem("stratum_access_prefs", "null"));
   await page.reload();

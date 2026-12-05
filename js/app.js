@@ -136,10 +136,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 1b. DETECCIÓN AUTOMÁTICA DE PÁGINA ACTIVA EN EL MENÚ
-  const pageName = path => path.split('/').filter(Boolean).at(-1)?.replace(/\.html$/, '') || 'index';
-  const currentPath = pageName(window.location.pathname);
+  // Se comparan rutas completas: «/», «/index.html» y «/carpeta/» (GitHub Pages publica el sitio en
+  // una subcarpeta) son la misma página, igual que «servicios» y «servicios.html».
+  const ruta = path => path.replace(/\.html$/, '').replace(/\/index$/, '/').replace(/\/+$/, '');
+  const currentPath = ruta(window.location.pathname);
   navMenu?.querySelectorAll('a').forEach(link => {
-    const current = pageName(new URL(link.href).pathname) === currentPath;
+    const url = new URL(link.href);
+    const current = url.origin === location.origin && ruta(url.pathname) === currentPath;
     link.classList.toggle('active', current);
     if (current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
