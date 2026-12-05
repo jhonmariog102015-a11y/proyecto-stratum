@@ -1732,7 +1732,8 @@ body {
     gap: 1.2rem !important;
   }
 
-  .stat-item-d6 {
+  .stat-item-d6,
+  .stat-item-d6:nth-child(odd) {
     border-right: none !important;
     border-bottom: 1px solid var(--border-glass) !important;
     padding: 1rem 0.5rem !important;
