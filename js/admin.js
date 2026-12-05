@@ -49,7 +49,8 @@ const counts = { activas: $("countActivas"), borradores: $("countBorradores"), r
 const BACKUP_KEY = "stratum_ultimo_respaldo";
 const IMAGEN_RESPALDO = "assets/drone_landscape.webp";
 const FECHA = { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Bogota" };
-const hoy = () => new Date().toLocaleDateString("es-CO", FECHA);
+// «11 oct 2026», igual que las noticias ya publicadas (es-CO daría «11 de oct de 2026»).
+const hoy = () => new Date().toLocaleDateString("es-ES", FECHA);
 
 // Estado del panel (declarado antes de cualquier callback de Firebase).
 let savedForm = "";
@@ -429,7 +430,7 @@ function showLastBackup() {
   let fecha = null;
   try { fecha = new Date(localStorage.getItem(BACKUP_KEY) || NaN); } catch { /* Sin almacenamiento. */ }
   statRespaldo.textContent = fecha && Number.isFinite(fecha.getTime())
-    ? fecha.toLocaleDateString("es-CO", FECHA)
+    ? fecha.toLocaleDateString("es-ES", FECHA)
     : "Ninguno";
 }
 

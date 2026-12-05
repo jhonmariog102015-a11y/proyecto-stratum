@@ -32,12 +32,13 @@ const formatoNoticias = (() => {
 
   // Fecha visible de una noticia: el texto guardado al publicar o, si falta, la fecha de creación
   // en la hora de Colombia (la misma que usa el panel), sin depender de la zona del visitante.
+  // Formato «11 oct 2026», el de las noticias publicadas desde la primera versión del panel.
   function fechaVisible(data) {
     if (data.fecha) return data.fecha;
     const valor = data.fecha_creacion;
     const fecha = valor?.toDate ? valor.toDate() : valor ? new Date(valor) : null;
     if (!fecha || !Number.isFinite(fecha.getTime())) return "Reciente";
-    return fecha.toLocaleDateString("es-CO", {
+    return fecha.toLocaleDateString("es-ES", {
       day: "2-digit", month: "short", year: "numeric", timeZone: "America/Bogota"
     });
   }
@@ -57,7 +58,7 @@ const formatoNoticias = (() => {
       <${tag} class="post"${atributos}>
         <div class="post__img"><img src="${escapeHTML(safeImageUrl(data.imagen) || imagen)}" alt="" width="400" height="400" loading="lazy"></div>
         <div class="post__body">
-          <div class="post__meta"><time>${escapeHTML(fechaVisible(data))}</time> &bull; <span class="cat">${escapeHTML(data.categoria || categoria)}</span></div>
+          <div class="post__meta"><time>${escapeHTML(fechaVisible(data))}</time><span class="cat">${escapeHTML(data.categoria || categoria)}</span></div>
           <h3>${escapeHTML(data.titulo || "")}</h3>
           <p class="post__desc">${escapeHTML(data.resumen || "")}</p>
           ${enlace ? '<span class="post__link">Leer artículo completo &rarr;</span>' : ""}

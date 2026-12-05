@@ -173,6 +173,9 @@ test("el editor publica, edita, retira, exporta y restaura con los permisos real
   await page.locator("#newsTitle").fill("Borrador sin guardar");
   assert.equal(await page.locator("#newsTitleCount").textContent(), "20/300");
   await page.locator("#newsPreview").getByText("Borrador sin guardar").waitFor();
+  // La fecha nueva tiene el mismo formato que las ya publicadas («11 oct 2026»), sin viñeta suelta.
+  assert.match(await page.locator("#newsPreview time").textContent(), /^\d{2} [a-z]{3,4}\.? \d{4}$/);
+  assert.doesNotMatch(await page.locator("#newsPreview").textContent(), /•/);
   // Con cambios sin guardar, editar otra noticia pide confirmación y se puede cancelar.
   let dialogs = 0;
   page.once("dialog", dialog => { dialogs++; dialog.dismiss(); });

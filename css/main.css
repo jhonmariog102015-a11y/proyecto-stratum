@@ -3407,6 +3407,7 @@ html.high-contrast .intro-territorio-section .checks .ic {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 1.5rem;
+  color: var(--ink);
   text-decoration: none;
   align-items: start;
 }
