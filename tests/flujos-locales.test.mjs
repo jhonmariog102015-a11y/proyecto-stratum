@@ -6,6 +6,13 @@ import { chromium } from "playwright-core";
 const base = "http://127.0.0.1:5500";
 assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, "127.0.0.1:19099");
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:18080");
+const db = "http://" + process.env.FIRESTORE_EMULATOR_HOST + "/v1/projects/demo-stratum/databases/(default)/documents";
+// Escritura directa en el emulador, sin reglas: simula otra pestaña o a otra persona.
+const escribirComoPropietario = (path, fields, mask) => fetch(db + "/" + path
+  + (mask ? "?" + mask.map(campo => "updateMask.fieldPaths=" + campo).join("&") : ""), {
+  method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+  body: JSON.stringify({ fields })
+}).then(response => assert.equal(response.status, 200, path));
 const email = "editor@example.test";
 const password = "Clave-local-de-prueba";
 let browser;
@@ -16,7 +23,6 @@ const unintended = [];
 
 before(async () => {
   const auth = "http://" + process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  const db = "http://" + process.env.FIRESTORE_EMULATOR_HOST + "/v1/projects/demo-stratum/databases/(default)/documents";
   const signup = await fetch(auth + "/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-stratum", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password, returnSecureToken: true })
@@ -156,6 +162,25 @@ test("el editor publica, edita, retira, exporta y restaura con los permisos real
   await list.getByText("Noticia editada").waitFor();
   await page.locator("#newsCategoryFilter").selectOption("");
   const verEnLaWeb = await list.getByRole("link", { name: "Ver en la web" }).getAttribute("href");
+  const idEditada = decodeURIComponent(verEnLaWeb.split("#")[1]).slice("noticia-".length);
+
+  // Volver a abrir la misma noticia con cambios sin guardar también pide confirmación.
+  await list.locator(".btn-edit").click();
+  await page.locator("#newsTitle").fill("Cambio sin guardar");
+  page.once("dialog", dialog => { dialogs++; dialog.dismiss(); });
+  await list.locator(".btn-edit").click();
+  assert.equal(dialogs, 2);
+  assert.equal(await page.locator("#newsTitle").inputValue(), "Cambio sin guardar");
+
+  // Si la noticia cambió en otra pestaña, guardar no la sobrescribe y el texto sigue en el formulario.
+  await escribirComoPropietario("noticias/" + idEditada,
+    { fecha_actualizacion: { timestampValue: new Date().toISOString() } }, ["fecha_actualizacion"]);
+  await page.locator("#btnPublish").click();
+  await page.locator("#publishAlert").getByText(/cambió desde que la abriste/).waitFor();
+  assert.equal(await page.locator("#newsTitle").inputValue(), "Cambio sin guardar");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#btnCancelEdit").click();
+  await list.getByText("Noticia editada").waitFor();
 
   // Una pestaña independiente empieza sin la sesión del editor.
   const visitor = await context.newPage();
@@ -204,6 +229,8 @@ test("el editor publica, edita, retira, exporta y restaura con los permisos real
   await page.locator("#btnExportBackup").click();
   const again = JSON.parse(await readFile(await (await reexporting).path(), "utf8"));
   assert.equal(again.datos[0].fecha_creacion, creada);
+  // Restaurada como publicada, ya no conserva la fecha en que se retiró.
+  assert.equal(again.datos[0].fecha_eliminacion, undefined);
 
   // Una categoría que no está en la lista se conserva al editar.
   await list.locator(".btn-edit").click();
@@ -235,6 +262,15 @@ test("el editor publica, edita, retira, exporta y restaura con los permisos real
   await publico.locator("#firebase-news-container").getByText("Noticia restaurada").waitFor();
   assert.equal(await publico.getByText("Borrador interno").count(), 0);
   await page.bringToFront();
+  // Reactivar un borrador retirado que no tiene resumen no lo publica: vuelve a Borradores.
+  await list.getByRole("button", { name: "Retirar noticia" }).click();
+  await list.getByRole("button", { name: "Sí, retirar" }).click();
+  await list.getByText(/No hay borradores/).waitFor();
+  await page.getByRole("button", { name: "Retiradas" }).click();
+  await list.getByRole("button", { name: "Reactivar" }).click();
+  await page.locator("#publishAlert").getByText(/falta el resumen/).waitFor();
+  await list.locator(".adm-badge").getByText("Borrador").waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Borradores/ }).getAttribute("aria-pressed"), "true");
   await list.locator(".btn-edit").click();
   assert.equal(await page.locator("#btnPublish").textContent(), "Publicar");
   await page.locator("#newsSummary").fill("Resumen del borrador.");

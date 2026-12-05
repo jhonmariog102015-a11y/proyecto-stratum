@@ -15,7 +15,8 @@ import {
   query,
   where,
   orderBy,
-  serverTimestamp
+  serverTimestamp,
+  runTransaction
 } from "firebase/firestore/lite";
 import {
   initializeAuth, connectAuthEmulator,
@@ -65,6 +66,7 @@ export {
   where,
   orderBy,
   serverTimestamp,
+  runTransaction,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged

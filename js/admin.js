@@ -3,8 +3,8 @@ import {
   db, auth, collection, getDocs, getDoc, addDoc, updateDoc, doc,
   query, where, orderBy, deleteField, deleteDoc, getCount,
   serverTimestamp, signInWithEmailAndPassword, signOut, onAuthStateChanged,
-  writeBatch
-} from "./firebase_noticias.js?v=15";
+  writeBatch, runTransaction
+} from "./firebase_noticias.js?v=16";
 
 const { escapeHTML, safeImageUrl, safeNewsLink, fechaVisible, anclaNoticia, htmlPost } = formatoNoticias;
 const $ = id => document.getElementById(id);
@@ -283,7 +283,8 @@ btnCancelEdit.addEventListener("click", () => {
 });
 
 function startEditing(docId, data) {
-  if (editingNewsId.value !== docId && !confirmDiscard()) return;
+  // También al volver a abrir la misma noticia: recargarla descartaría lo escrito.
+  if (!confirmDiscard()) return;
   newsTitle.value = data.titulo || "";
   selectCategory(data.categoria);
   newsSummary.value = data.resumen || "";
@@ -298,6 +299,26 @@ function startEditing(docId, data) {
   $("editor").scrollIntoView({ behavior: "smooth", block: "start" });
   newsTitle.focus({ preventScroll: true });
 }
+
+// Una noticia que cambió en otra pestaña o por otra persona desde que se cargó en el panel.
+class NoticiaCambiada extends Error {}
+const versionNoticia = data => [data?.activo === true, data?.borrador === true,
+  data?.fecha_actualizacion?.seconds ?? "", data?.fecha_actualizacion?.nanoseconds ?? ""].join("|");
+
+// Escribe sobre una noticia solo si sigue igual que cuando se cargó; si no, no cambia nada.
+async function actualizarSiNoCambio(docId, cargada, cambios) {
+  const ref = doc(db, "noticias", docId);
+  await runTransaction(db, async transaccion => {
+    const actual = await transaccion.get(ref);
+    if (!actual.exists() || versionNoticia(actual.data()) !== versionNoticia(cargada)) {
+      throw new NoticiaCambiada();
+    }
+    transaccion.update(ref, cambios);
+  });
+}
+
+const AVISO_CAMBIADA = "Esta noticia cambió desde que la abriste (en otra pestaña o por otra persona) y no se guardó nada. "
+  + "Tu texto sigue en el formulario: cópialo si lo necesitas, cancela la edición y vuelve a abrirla desde la lista.";
 
 // GUARDAR: «Publicar» (envío del formulario) o «Guardar borrador».
 async function saveNews(asDraft) {
@@ -332,11 +353,11 @@ async function saveNews(asDraft) {
   try {
     let mensaje;
     if (publicada) {
-      await updateDoc(doc(db, "noticias", editing.id), { ...campos, fecha_actualizacion: serverTimestamp() });
+      await actualizarSiNoCambio(editing.id, editing.data, { ...campos, fecha_actualizacion: serverTimestamp() });
       mensaje = "Cambios guardados. La noticia ya está actualizada en la web.";
     } else if (asDraft) {
       if (editing) {
-        await updateDoc(doc(db, "noticias", editing.id), { ...campos, fecha_actualizacion: serverTimestamp() });
+        await actualizarSiNoCambio(editing.id, editing.data, { ...campos, fecha_actualizacion: serverTimestamp() });
       } else {
         await addDoc(collection(db, "noticias"), {
           ...campos, activo: false, borrador: true, fecha_creacion: serverTimestamp()
@@ -347,7 +368,7 @@ async function saveNews(asDraft) {
       // Nueva noticia o borrador que se publica: la fecha de publicación es la de hoy.
       const publicacion = { ...campos, activo: true, fecha: hoy(), fecha_creacion: serverTimestamp() };
       if (editing) {
-        await updateDoc(doc(db, "noticias", editing.id), {
+        await actualizarSiNoCambio(editing.id, editing.data, {
           ...publicacion, borrador: false, fecha_actualizacion: serverTimestamp()
         });
       } else {
@@ -361,9 +382,11 @@ async function saveNews(asDraft) {
     updateStats();
   } catch (error) {
     console.error("Error al guardar noticia:", error);
-    showPublishAlert(error.code === "permission-denied"
-      ? "No se pudo guardar por permisos. Revisa que tu sesión siga activa y que las reglas de Firestore estén actualizadas."
-      : "Error al guardar: " + error.message, "error");
+    showPublishAlert(error instanceof NoticiaCambiada ? AVISO_CAMBIADA
+      : error.code === "permission-denied"
+        ? "No se pudo guardar por permisos. Revisa que tu sesión siga activa y que las reglas de Firestore estén actualizadas."
+        : "Error al guardar: " + error.message, "error");
+    if (error instanceof NoticiaCambiada) loadAdminNews();
     btnPublish.disabled = false;
     btnSaveDraft.disabled = false;
     boton.textContent = textoBoton;
@@ -525,21 +548,32 @@ function deleteForeverControl(row, docId, titulo) {
   });
 }
 
-function reactivateControl(row, docId) {
+// Reactivar publica de nuevo una noticia retirada. Si le falta el título o el resumen (por
+// ejemplo, un borrador que se retiró), vuelve a Borradores para completarla antes de publicarla.
+function reactivateControl(row, docId, cargada) {
   const button = row.querySelector(".btn-reactivate");
   button.addEventListener("click", async () => {
     button.disabled = true;
+    const completa = (cargada.titulo || "").trim().length >= 2 && Boolean((cargada.resumen || "").trim());
     try {
-      await updateDoc(doc(db, "noticias", docId), {
-        activo: true, borrador: false, fecha_eliminacion: deleteField(), fecha_actualizacion: serverTimestamp()
+      await actualizarSiNoCambio(docId, cargada, {
+        activo: completa, borrador: !completa, fecha_eliminacion: deleteField(), fecha_actualizacion: serverTimestamp()
       });
-      showPublishAlert("Noticia publicada de nuevo en la web.", "success");
       updateStats();
-      await loadAdminNews();
+      if (completa) {
+        showPublishAlert("Noticia publicada de nuevo en la web.", "success");
+        await loadAdminNews();
+      } else {
+        showPublishAlert("A esta noticia le falta el resumen, así que no se publicó: quedó en Borradores. "
+          + "Ábrela con «Editar», complétala y publícala.", "error");
+        setListView("borradores");
+      }
     } catch (error) {
       button.disabled = false;
-      showPublishAlert("No se pudo reactivar la noticia. Revisa tu conexión y tus permisos.", "error");
-      console.error("Error al reactivar la noticia.", error.code);
+      showPublishAlert(error instanceof NoticiaCambiada ? "Esta noticia cambió en otra pestaña. La lista se actualizó; revísala de nuevo."
+        : "No se pudo reactivar la noticia. Revisa tu conexión y tus permisos.", "error");
+      console.error("Error al reactivar la noticia.", error.code ?? error);
+      if (error instanceof NoticiaCambiada) loadAdminNews();
     }
   });
 }
@@ -642,7 +676,7 @@ function renderList() {
       event.target.src = IMAGEN_RESPALDO;
     }, { once: true });
     if (view === "retiradas") {
-      reactivateControl(row, docId);
+      reactivateControl(row, docId, data);
       deleteForeverControl(row, docId, data.titulo || "Sin título");
     } else {
       row.querySelector(".btn-edit").addEventListener("click", () => startEditing(docId, data));
@@ -656,6 +690,11 @@ newsSearch.addEventListener("input", renderList);
 newsCategoryFilter.addEventListener("change", renderList);
 
 // COPIAS DE SEGURIDAD
+// Firestore admite hasta 500 escrituras por lote; un respaldo grande se restaura en varias tandas.
+const RESPALDO_MAX_NOTICIAS = 5000;
+const RESPALDO_MAX_MB = 25;
+const RESPALDO_TANDA = 400;
+
 function isoDate(value) {
   if (value?.toDate) return value.toDate().toISOString();
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))) {
@@ -736,8 +775,8 @@ function parseBackup(raw) {
     throw new Error("El archivo no contiene JSON válido.");
   }
   const items = Array.isArray(parsed) ? parsed : parsed?.datos;
-  if (!Array.isArray(items) || items.length === 0 || items.length > 400) {
-    throw new Error("El respaldo debe contener entre 1 y 400 noticias.");
+  if (!Array.isArray(items) || items.length === 0 || items.length > RESPALDO_MAX_NOTICIAS) {
+    throw new Error("El respaldo debe contener entre 1 y " + RESPALDO_MAX_NOTICIAS + " noticias.");
   }
 
   const ids = new Set();
@@ -768,6 +807,8 @@ function parseBackup(raw) {
     if (typeof item.activo !== "boolean") throw invalid("activo");
     const borrador = item.borrador ?? false;
     if (typeof borrador !== "boolean" || (borrador && item.activo)) throw invalid("borrador");
+    const resumen = readText("resumen", 20000);
+    if (item.activo && !resumen) throw invalid("resumen (obligatorio en una noticia publicada)");
     const categoria = readText("categoria", 100, "Corporativo") || "Corporativo";
     const dates = {};
     for (const field of ["fecha_creacion", "fecha_actualizacion", "fecha_eliminacion"]) {
@@ -776,11 +817,14 @@ function parseBackup(raw) {
       if (!isoDate(value)) throw invalid(field);
       dates[field] = new Date(value);
     }
+    // Solo una noticia retirada conserva su fecha de retiro; la restauración no la mezcla con
+    // la que tenga el documento actual.
+    if (item.activo || borrador) dates.fecha_eliminacion = deleteField();
     return {
       id,
       data: {
         titulo,
-        resumen: readText("resumen", 20000),
+        resumen,
         categoria,
         imagen: safeImage,
         enlace: safeLink,
@@ -800,11 +844,17 @@ backupFileInput.addEventListener("change", async () => {
   if (!file || backupFileInput.disabled) return;
   backupFileInput.disabled = true;
   setBackupStatus("Validando respaldo…");
+  let restauradas = 0;
+  let total = 0;
   try {
-    if (file.size > 5 * 1024 * 1024) throw new Error("El archivo supera 5 MB.");
+    if (file.size > RESPALDO_MAX_MB * 1024 * 1024) throw new Error("El archivo supera " + RESPALDO_MAX_MB + " MB.");
     const records = parseBackup(await file.text());
+    total = records.length;
+    const enTandas = records.length > RESPALDO_TANDA;
     if (!confirm("¿Restaurar " + records.length + " noticias del archivo «" + file.name
-        + "»? Se actualizarán las noticias con el mismo identificador.")) {
+        + "»? Se actualizarán las noticias con el mismo identificador."
+        + (enTandas ? " Se guardarán en tandas de " + RESPALDO_TANDA + "; si la conexión falla a mitad, "
+          + "puedes restaurar el mismo archivo otra vez para completarlo." : ""))) {
       setBackupStatus("Restauración cancelada.");
       return;
     }
@@ -815,21 +865,28 @@ backupFileInput.addEventListener("change", async () => {
     (await getDocs(news)).forEach(docSnap => {
       if (docSnap.get("fecha_creacion")) existing.add(docSnap.id);
     });
-    const batch = writeBatch(db);
-    for (const { id, data } of records) {
-      if (!data.fecha_creacion && !(id && existing.has(id))) data.fecha_creacion = serverTimestamp();
-      batch.set(id ? doc(news, id) : doc(news), data, { merge: true });
+    for (let inicio = 0; inicio < records.length; inicio += RESPALDO_TANDA) {
+      const batch = writeBatch(db);
+      for (const { id, data } of records.slice(inicio, inicio + RESPALDO_TANDA)) {
+        if (!data.fecha_creacion && !(id && existing.has(id))) data.fecha_creacion = serverTimestamp();
+        batch.set(id ? doc(news, id) : doc(news), data, { merge: true });
+      }
+      await batch.commit();
+      restauradas = Math.min(inicio + RESPALDO_TANDA, records.length);
+      if (enTandas) setBackupStatus("Restaurando noticias… " + restauradas + " de " + records.length);
     }
-    await batch.commit();
     setBackupStatus("Restauración completada: " + records.length + " noticias sincronizadas.", "ok");
-    updateStats();
-    loadAdminNews();
   } catch (error) {
     console.error("Error al restaurar respaldo:", error);
-    setBackupStatus(error.code
-      ? "No se restauró ninguna noticia. Revisa los permisos y vuelve a intentarlo."
-      : error.message, "error");
+    setBackupStatus(!error.code ? error.message
+      : restauradas ? "Se restauraron " + restauradas + " de " + total + " noticias antes del error. "
+        + "Revisa tu conexión y restaura el mismo archivo otra vez para completar el resto."
+      : "No se restauró ninguna noticia. Revisa los permisos y vuelve a intentarlo.", "error");
   } finally {
+    if (restauradas) {
+      updateStats();
+      loadAdminNews();
+    }
     backupFileInput.value = "";
     backupFileInput.disabled = false;
   }
