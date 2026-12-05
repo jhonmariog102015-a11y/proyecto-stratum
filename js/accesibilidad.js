@@ -272,21 +272,41 @@
       marcado?.classList.remove("a11y-leyendo");
       marcado = null;
     }
+    // Chrome corta las lecturas largas: el texto se lee en trozos de unos 200 caracteres,
+    // cortados al final de una frase o, si la frase es más larga, entre dos palabras.
+    function trozos(texto) {
+      const salida = [];
+      let actual = "";
+      for (const frase of texto.split(/(?<=[.!?;:])\s+/)) {
+        for (const parte of frase.length > 200 ? frase.match(/\S.{0,199}(?=\s|$)|\S{200}/g) : [frase]) {
+          if (actual && actual.length + parte.length >= 200) {
+            salida.push(actual);
+            actual = "";
+          }
+          actual = actual ? actual + " " + parte : parte;
+        }
+      }
+      if (actual) salida.push(actual);
+      return salida;
+    }
     function decir(texto, el) {
       if (!soportaLector || !texto) return;
       speechSynthesis.cancel();
       desmarcar();
-      const frase = new SpeechSynthesisUtterance(texto.slice(0, 1500));
-      frase.lang = "es-CO";
       const v = vozEs();
-      if (v) frase.voice = v;
+      const partes = trozos(texto);
       if (el) {
         marcado = el;
         el.classList.add("a11y-leyendo");
       }
-      frase.onend = desmarcar;
-      frase.onerror = desmarcar;
-      speechSynthesis.speak(frase);
+      partes.forEach((parte, i) => {
+        const frase = new SpeechSynthesisUtterance(parte);
+        frase.lang = "es-CO";
+        if (v) frase.voice = v;
+        if (i === partes.length - 1) frase.onend = desmarcar;
+        frase.onerror = desmarcar;
+        speechSynthesis.speak(frase);
+      });
     }
     const objetivo = target => target instanceof Element ? target.closest(LEIBLE) : null;
     function alPasar(event) {
