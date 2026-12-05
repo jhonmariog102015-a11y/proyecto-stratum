@@ -1247,8 +1247,12 @@ html.dark-mode .contact-form textarea:focus {
   text-align: center;
 }
 
+/* El ancho sale de la proporción del archivo (width/height en el HTML); sin width: auto
+   el navegador usa width="400" y el logo se estira y se sale de la tarjeta. */
 .login-logo {
   height: 46px;
+  width: auto;
+  max-width: 100%;
   margin-bottom: 1.5rem;
 }
 

@@ -63,6 +63,13 @@ test("rutas públicas, vista móvil y escritorio, contacto local y teclado", asy
       assert.equal(response.status(), path === "/ruta-inexistente" ? 404 : 200, path);
       assert.equal(await page.locator("h1:visible").count(), 1, path);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " " + width);
+      // Ninguna imagen se estira: el logo del panel se deformó al darle width/height sin width: auto.
+      const deformadas = await page.evaluate(() => [...document.images].filter(img => {
+        const caja = img.getBoundingClientRect();
+        if (!img.naturalWidth || !caja.width || getComputedStyle(img).objectFit !== "fill") return false;
+        return Math.abs(img.naturalWidth / img.naturalHeight / (caja.width / caja.height) - 1) > 0.04;
+      }).map(img => img.getAttribute("src")));
+      assert.deepEqual(deformadas, [], path + " " + width);
       if (path === "/admin_noticias") assert.match(response.headers()["cache-control"], /no-store/);
     }
   }
