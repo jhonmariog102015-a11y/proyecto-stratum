@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 5. El botón y el panel de accesibilidad están en js/accesibilidad.js.
 
   // 6. ANIMACIONES AL HACER SCROLL (INTERSECTION OBSERVER CON FALLBACK SEGURO)
-  const revealTargets = document.querySelectorAll('.reveal-on-scroll, .value-card');
+  const revealTargets = document.querySelectorAll('.reveal-on-scroll');
   if (revealTargets.length > 0) {
     const revealAll = () => {
       revealTargets.forEach(el => el.classList.add('is-revealed'));
@@ -171,12 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
         rootMargin: '0px 0px 40px 0px'
       });
 
-      revealTargets.forEach(el => {
-        if (!el.classList.contains('reveal-on-scroll')) {
-          el.classList.add('reveal-on-scroll');
-        }
-        scrollObserver.observe(el);
-      });
+      revealTargets.forEach(el => scrollObserver.observe(el));
 
       // Fallback de seguridad para garantizar que ninguna sección quede invisible en móviles/tablets
       setTimeout(revealAll, 1200);

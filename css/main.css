@@ -290,7 +290,6 @@ html.high-contrast div:not(.access-drawer):not(.access-drawer *):not(.btn-access
 }
 
 /* Tarjetas de valores, nosotros, servicios y noticias */
-html.high-contrast .value-card,
 html.high-contrast .breadcrumb-nav {
   background: #000000 !important;
   background-color: #000000 !important;
@@ -426,13 +425,6 @@ html.dark-mode .entity-logo-box img {
   background-color: rgba(255, 255, 255, 0.95) !important;
   padding: 6px 12px !important;
   border-radius: 8px !important;
-}
-
-/* Tarjetas de valores, nosotros, servicios y noticias */
-html.dark-mode .value-card {
-  background: #1E293B !important;
-  border-color: #334155 !important;
-  color: #F1F5F9 !important;
 }
 
 /* Campos de Formulario en Contacto */
@@ -769,31 +761,6 @@ html.dark-mode .contact-form textarea:focus {
   margin: 0 auto;
 }
 
-.value-card {
-  padding: 2.5rem;
-  background-color: var(--bg-light);
-  border-radius: 12px;
-  border: 1px solid rgba(0,0,0,0.05);
-  box-shadow: 0 5px 15px rgba(0,0,0,0.02);
-  transition: transform 0.3s ease;
-}
-
-.value-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--accent-gold);
-}
-
-.value-card h4 {
-  font-size: 1.3rem;
-  color: var(--brand-purple);
-  margin-bottom: 1rem;
-}
-
-.value-card p {
-  color: #4B5563;
-  font-size: 0.95rem;
-}
-
 @keyframes scroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(calc(-250px * 5)); }
@@ -953,32 +920,6 @@ html.dark-mode .contact-form textarea:focus {
 @keyframes scrollEvidence {
   0% { transform: translateX(0); }
   100% { transform: translateX(calc((-400px - 1rem) * 5)); }
-}
-
-.value-card {
-  background: var(--bg-white);
-  padding: 2.5rem 2rem;
-  border-radius: 12px;
-  text-align: center;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-  transition: transform 0.3s ease;
-  border-bottom: 3px solid transparent;
-}
-
-.value-card:hover {
-  transform: translateY(-10px);
-  border-bottom: 3px solid var(--brand-accent);
-}
-
-.value-card h4 {
-  font-size: 1.3rem;
-  color: var(--brand-purple-dark);
-  margin-bottom: 1rem;
-}
-
-.value-card p {
-  color: var(--text-gray);
-  line-height: 1.6;
 }
 
 /* ==========================================
@@ -1748,24 +1689,6 @@ body {
     line-height: 1.65 !important;
     max-width: 650px !important;
     margin: 0 auto !important;
-  }
-
-  .value-card {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 2.2rem 1.4rem !important;
-    box-sizing: border-box !important;
-  }
-
-  .value-card h4 {
-    font-size: 1.25rem !important;
-    margin-bottom: 0.75rem !important;
-    word-break: break-word !important;
-  }
-
-  .value-card p {
-    font-size: 0.95rem !important;
-    line-height: 1.6 !important;
   }
 
   /* 10. PÁGINA CONTACTO */
@@ -4091,9 +4014,6 @@ article.post .post__desc {
   outline: 2px solid var(--brand-purple);
   outline-offset: 2px;
 }
-
-
-
 
 /* La noticia enlazada desde el panel se resalta al llegar a Noticias. */
 .featured.is-target,
